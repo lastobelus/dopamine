@@ -1,6 +1,6 @@
 # Dopamine
 
-**Status:** In Progress. Phase 1a is built and deployed; all its acceptance checks except the reboot have been observed (see "Phase 1a is done when"). Phase 1b (actions) is built, deployed and its acceptance checks observed (see "Phase 1b is done when"). Phase 2 (a LastCode change) is built; an installation gets it with its next LastCode build. Phase 3's design investigation is done; whether to build it is decided after a week of real use.
+**Status:** In Progress. Phase 1a is built and deployed; all its acceptance checks except the reboot have been observed (see "Phase 1a is done when"). Phase 1b (actions) is built, deployed and its acceptance checks observed (see "Phase 1b is done when"). Phase 2 (a LastCode change) is built; an installation gets it with its next LastCode build. Phase 3's design investigation and one-week check-in are done; the check-in recommends not building it, pending the owner's decision.
 
 This plan describes dopamine itself, for anyone running it with LastCode or T3 Code across more than one environment. It never names a particular installation. A specific installation keeps its own private plan: which machines, ports, service files and tunnels it uses, and which of the acceptance checks below it has observed.
 
@@ -232,6 +232,10 @@ A pinned dashboard tab stays in the panel as the reader switches threads: closed
 - **The smaller option.** If a tally of reopens shows repeated friction, an explicit "Open last dashboard" action comes before a tab that follows the reader.
 
 Building any of it is a separate decision.
+
+### One-week check-in
+
+After a week of use on a reference installation, the check-in found no pattern of readers reopening the same dashboard across threads. It recommends not building a tab that follows the reader. Revisit only if reopening becomes a felt nuisance, starting with the smaller "Open last dashboard" action. Installation-specific evidence stays in that installation's private plan.
 
 ## Later
 
