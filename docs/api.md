@@ -86,7 +86,7 @@ The validated Host chooses the dashboard. No query parameter selects another das
 | `GET /api/actions`        | This dashboard's requests; `?collection=` and `?key=` select one item's.       |
 | `POST /api/request`       | The reader's choice on a request: `{requestId, choice}` (below).               |
 
-`dopamine.subscribe` and `dopamine.watchRequests` read once on registration and keep the page in place. The client adds **Refresh** and a snapshot age indicator as soon as the page registers either callback. Refresh re-reads both subscriptions. A page can also call `dopamine.refresh()` in response to a reader action. Request callbacks also run when the result changes after an action or its shell confirmation.
+`dopamine.subscribe` and `dopamine.watchRequests` read once on registration and keep the page in place. The client adds **Refresh** and a snapshot age indicator as soon as the page registers either callback. Refresh re-reads both subscriptions. Inside the shell, the page draws neither: it posts `dopamine:read-state` (`pending`, `failed`, `stale`, or `fresh` with `at`) to the shell, which shows the state in its strip, and the strip's Refresh posts `dopamine:refresh` to the page. A page can also call `dopamine.refresh()` in response to a reader action. Request callbacks also run when the result changes after an action or its shell confirmation.
 
 A document navigation to a page origin redirects into its shell. Iframe loads and requests without navigation metadata are served directly. `?dopamine-direct=1` suppresses that presentation redirect; all origin and page policies still apply. Data, API, files and peer-forwarded requests are never redirected.
 
