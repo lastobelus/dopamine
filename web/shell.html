@@ -11,11 +11,29 @@
   </head>
   <body class="shell">
     <nav class="strip">
-      <a href="/" aria-label="All dashboards">← Dashboards</a><strong id="title"></strong
-      ><span id="status" class="muted"></span><a id="owner-thread" hidden>Owner thread</a
-      ><a id="open-thread" hidden>Open thread</a><a id="direct">Open directly ↗</a>
-      <span id="checked" class="muted" role="status"></span>
-      <button id="refresh" type="button">Refresh status</button>
+      <a class="home" href="/" aria-label="All dashboards" title="All dashboards"
+        ><img src="/favicon.svg" alt=""
+      /></a>
+      <strong id="title"></strong>
+      <span id="status" class="muted"></span>
+      <a id="owner-thread" hidden>Owner thread</a>
+      <a id="open-thread" hidden>Open thread</a>
+      <span class="strip-end">
+        <span id="checked" class="muted" role="status"></span>
+        <button
+          id="refresh"
+          class="icon-button"
+          type="button"
+          aria-label="Refresh status"
+          title="Refresh status"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M21 12a9 9 0 1 1-2.64-6.36L21 8" />
+            <path d="M21 3v5h-5" />
+          </svg>
+        </button>
+        <a id="direct">Open directly ↗</a>
+      </span>
     </nav>
     <p id="error" role="status" hidden></p>
     <p id="blocked" hidden>
