@@ -27,7 +27,7 @@
   let facts, metadataRequest, back, latest;
   const dataReaders = new Map();
   const requestReaders = new Map();
-  let refreshButton, freshness, staleTimer, refreshPending;
+  let refreshButton, freshness, staleTimer, refreshPending, showsReadState;
   const remember = (data) => {
     latest = data;
     return data;
@@ -84,25 +84,37 @@
   }
   const readAll = (readers) => Promise.all([...readers.keys()].map((read) => read()));
   const notify = () => void readAll(requestReaders);
+  const readStateLabels = {
+    failed: "Refresh needed",
+    pending: "Snapshot pending",
+    stale: "Stale snapshot",
+  };
+  // Inside the shell, the shell's strip shows the snapshot state; it formats the text itself.
+  function showReadState(state, at) {
+    if (freshness)
+      freshness.textContent =
+        readStateLabels[state] ??
+        `Checked at ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+    else
+      void metadata()
+        .then((meta) =>
+          parent.postMessage(
+            { type: "dopamine:read-state", state, ...(at === undefined ? {} : { at }) },
+            new URL(meta.shell).origin,
+          ),
+        )
+        .catch(() => {});
+  }
   function reportReadState() {
-    if (!freshness) return;
+    if (!showsReadState) return;
     clearTimeout(staleTimer);
     const outcomes = [...dataReaders.values(), ...requestReaders.values()];
-    if (outcomes.includes(false)) {
-      freshness.textContent = "Refresh needed";
-      return;
-    }
-    if (!outcomes.length || outcomes.includes(undefined)) {
-      freshness.textContent = "Snapshot pending";
-      return;
-    }
+    if (outcomes.includes(false)) return showReadState("failed");
+    if (!outcomes.length || outcomes.includes(undefined)) return showReadState("pending");
     const at = Math.min(...outcomes);
     const remaining = 60_000 - (Date.now() - at);
-    if (remaining <= 0) {
-      freshness.textContent = "Stale snapshot";
-      return;
-    }
-    freshness.textContent = `Checked at ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+    if (remaining <= 0) return showReadState("stale");
+    showReadState("fresh", at);
     staleTimer = setTimeout(reportReadState, remaining);
   }
   function refresh() {
@@ -120,7 +132,13 @@
     return refreshPending;
   }
   function addRefreshControl() {
-    if (refreshButton) return;
+    if (showsReadState) return;
+    // The shell's Refresh stands in for this control and asks the page to refresh.
+    if (parent !== window) {
+      showsReadState = true;
+      reportReadState();
+      return;
+    }
     if (!document.body) {
       document.addEventListener("DOMContentLoaded", addRefreshControl, { once: true });
       return;
@@ -136,6 +154,7 @@
     refreshButton.addEventListener("click", () => void refresh());
     control.append(freshness, " ", refreshButton);
     document.body.prepend(control);
+    showsReadState = true;
     reportReadState();
   }
   function observe(readers, load, onError) {
@@ -175,10 +194,11 @@
       facts &&
       parent !== window &&
       event.source === parent &&
-      event.origin === new URL(facts.shell).origin &&
-      event.data?.type === "dopamine:confirmed"
-    )
-      notify();
+      event.origin === new URL(facts.shell).origin
+    ) {
+      if (event.data?.type === "dopamine:confirmed") notify();
+      if (event.data?.type === "dopamine:refresh") void refresh();
+    }
   });
   addEventListener("hashchange", tellLocation);
   addEventListener("popstate", tellLocation);

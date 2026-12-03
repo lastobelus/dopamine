@@ -83,7 +83,11 @@ describe("shell framing changes", () => {
   it("applies a prohibition discovered after an outage without reloading an unchanged frame", async () => {
     const nodes: Record<string, Record<string, unknown>> = {};
     const navigations: string[] = [];
-    const contentWindow = {};
+    const refreshes: string[] = [];
+    const contentWindow = {
+      postMessage: (message: { type: string }, origin: string) =>
+        refreshes.push(`${message.type} ${origin}`),
+    };
     const frame: Record<string, unknown> = { hidden: true, contentWindow };
     Object.defineProperty(frame, "src", {
       set: (value: string) => {
@@ -159,6 +163,8 @@ describe("shell framing changes", () => {
     events.click!(undefined);
     await setImmediate();
     expect(navigations).toHaveLength(1);
+    // The strip's Refresh also asks the framed page to read its data again.
+    expect(refreshes).toEqual(["dopamine:refresh http://example.localhost"]);
     allowed = false;
     events.click!(undefined);
     await setImmediate();
@@ -556,7 +562,115 @@ describe("shell confirmation", () => {
   });
 });
 
+describe("shell snapshot state", () => {
+  it("shows its own frame's snapshot state and refreshes the page with the strip", async () => {
+    const view = await shell();
+    const checked = view.nodes["#checked"]!;
+    expect(checked.textContent).toMatch(/^Checked at /);
+    const send = (
+      data: unknown,
+      origin = "http://example--workstation.hub.localhost",
+      source: unknown = view.contentWindow,
+    ) => view.events.message!({ source, origin, data });
+    send({ type: "dopamine:read-state", state: "stale" });
+    expect(checked.textContent).toBe("Stale snapshot");
+    // The strip formats the text itself; a page can't put its own words there.
+    for (const data of [
+      { type: "dopamine:read-state", state: "toString" },
+      { type: "dopamine:read-state", state: "Anything a page writes" },
+      { type: "dopamine:read-state", state: "fresh" },
+      { type: "dopamine:read-state", state: "failed", at: 1 },
+    ])
+      send(data);
+    send({ type: "dopamine:read-state", state: "failed" }, "http://other.hub.localhost");
+    send({ type: "dopamine:read-state", state: "failed" }, undefined, {});
+    expect(checked.textContent).toBe("Stale snapshot");
+    send({ type: "dopamine:read-state", state: "fresh", at: Date.now() });
+    expect(checked.textContent).toMatch(/^Checked at /);
+    view.listeners["#refresh"]!.click!();
+    await setImmediate();
+    expect(view.posted).toContainEqual({
+      message: { type: "dopamine:refresh" },
+      origin: "http://example--workstation.hub.localhost",
+    });
+  });
+});
+
 describe("page actions", () => {
+  it("hands its snapshot state and Refresh to the shell when framed", async () => {
+    const view: {
+      dopamine?: { subscribe: (callback: () => void, error: () => void) => void };
+      dispatchEvent: () => void;
+    } = { dispatchEvent() {} };
+    const posted: { message: { type: string }; origin: string }[] = [];
+    const shellWindow = {
+      postMessage: (message: { type: string }, origin: string) => posted.push({ message, origin }),
+    };
+    const listeners: Record<string, (event: unknown) => void> = {};
+    let reads = 0;
+    let prepended = 0;
+    runInNewContext(await readFile(new URL("../web/dopamine.js", import.meta.url), "utf8"), {
+      window: view,
+      parent: shellWindow,
+      location: { href: "http://example--workstation.hub.localhost/", search: "", pathname: "/" },
+      URL,
+      URLSearchParams,
+      AbortSignal,
+      crypto,
+      Event,
+      history: { pushState() {}, replaceState() {} },
+      addEventListener: (name: string, callback: (event: unknown) => void) => {
+        listeners[name] = callback;
+      },
+      document: {
+        addEventListener() {},
+        body: {
+          prepend() {
+            prepended++;
+          },
+        },
+      },
+      setTimeout() {},
+      clearTimeout() {},
+      async fetch(path: string) {
+        if (path === "/dopamine-meta.json")
+          return { ok: true, json: async () => ({ shell: "http://hub.localhost/d/x--y" }) };
+        reads++;
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => `"${reads}"` },
+          json: async () => ({ rev: reads, collections: {} }),
+        };
+      },
+    });
+    view.dopamine!.subscribe(
+      () => {},
+      () => {},
+    );
+    await setImmediate();
+    expect(prepended).toBe(0);
+    const states = posted.filter((post) => post.message.type === "dopamine:read-state");
+    expect(states[0]).toEqual({
+      message: { type: "dopamine:read-state", state: "pending" },
+      origin: "http://hub.localhost",
+    });
+    expect(states.at(-1)).toEqual({
+      message: { type: "dopamine:read-state", state: "fresh", at: expect.any(Number) },
+      origin: "http://hub.localhost",
+    });
+    expect(reads).toBe(1);
+    const refresh = (source: unknown, origin: string) =>
+      listeners.message!({ source, origin, data: { type: "dopamine:refresh" } });
+    refresh(shellWindow, "http://other.localhost");
+    refresh({}, "http://hub.localhost");
+    await setImmediate();
+    expect(reads).toBe(1);
+    refresh(shellWindow, "http://hub.localhost");
+    await setImmediate();
+    expect(reads).toBe(2);
+  });
+
   it("resends the same click after a hub failure, so a recorded click is not sent twice", async () => {
     const view: { dopamine?: { act: (...args: unknown[]) => Promise<{ requestId: string }> } } = {};
     const posts: string[] = [];

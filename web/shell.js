@@ -1,6 +1,19 @@
 const frame = document.querySelector("#dashboard");
 const key = decodeURIComponent(location.pathname.slice(3));
-let dashboard, frameOrigin, framing, destination;
+let dashboard, frameOrigin, framing, destination, shellChecked, pageReadState;
+const readStateLabels = {
+  failed: "Refresh needed",
+  pending: "Snapshot pending",
+  stale: "Stale snapshot",
+};
+const clock = (at) =>
+  `Checked at ${new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+// A page that reads hub data reports its snapshot state; show that in place of the shell's own check.
+function showChecked() {
+  document.querySelector("#checked").textContent = pageReadState
+    ? (readStateLabels[pageReadState.state] ?? clock(pageReadState.at))
+    : (shellChecked ?? "");
+}
 function frameAddress() {
   const base = dashboard.manifest.kind === "url" ? dashboard.manifest.url : dashboard.origin;
   const url = new URL(base);
@@ -36,8 +49,8 @@ async function readStatus() {
         "Can't reach this dashboard right now. Anything shown below may be out of date.",
       );
     dashboard = await response.json();
-    document.querySelector("#checked").textContent =
-      `Checked at ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+    shellChecked = clock(Date.now());
+    showChecked();
     document.title = `${dashboard.manifest.title} · dopamine`;
     document.querySelector("#title").textContent =
       `${dashboard.manifest.title} · ${dashboard.manifest.machine}`;
@@ -61,6 +74,8 @@ async function readStatus() {
       frameOrigin = url.origin;
       frame.hidden = !dashboard.frameAllowed;
       document.querySelector("#blocked").hidden = dashboard.frameAllowed;
+      pageReadState = undefined;
+      showChecked();
       if (dashboard.frameAllowed) {
         frame.src = url.href;
       }
@@ -101,6 +116,16 @@ addEventListener("message", (event) => {
     }
   }
   if (event.data.type === "dopamine:confirm") void showConfirmation(event.data.requestId);
+  if (event.data.type === "dopamine:read-state") {
+    const { state, at } = event.data;
+    if (
+      (Object.hasOwn(readStateLabels, state) && at === undefined) ||
+      (state === "fresh" && Number.isFinite(at) && at > 0)
+    ) {
+      pageReadState = { state, at };
+      showChecked();
+    }
+  }
   if (event.data.type === "dopamine:open") {
     try {
       const url = new URL(event.data.url);
@@ -212,6 +237,8 @@ void refresh().then(() => {
 const refreshButton = document.querySelector("#refresh");
 refreshButton.addEventListener("click", async () => {
   refreshButton.disabled = true;
+  if (frameOrigin && !frame.hidden)
+    frame.contentWindow?.postMessage({ type: "dopamine:refresh" }, frameOrigin);
   try {
     await refresh();
   } finally {
