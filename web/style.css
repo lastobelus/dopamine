@@ -453,11 +453,13 @@ p[role="status"] {
   background: var(--card);
   border-bottom: 1px solid var(--line);
   font-size: 12px;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  row-gap: 2px;
   flex: none;
 }
-.strip > * {
-  flex: none;
+.strip > *,
+.strip-end > * {
+  white-space: nowrap;
 }
 .strip .home {
   display: grid;
@@ -467,17 +469,13 @@ p[role="status"] {
   height: 20px;
 }
 .strip strong {
-  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   font-size: 13px;
 }
 .strip #status {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
 }
 .strip-end {
   display: flex;
@@ -627,10 +625,6 @@ p[role="status"] {
   }
   .strip {
     padding: 5px 10px;
-    gap: 8px;
-  }
-  .strip #status,
-  .strip #checked {
-    display: none;
+    gap: 2px 8px;
   }
 }
