@@ -190,16 +190,24 @@
     };
   }
   addEventListener("message", (event) => {
+    const type = event.data?.type;
     if (
-      facts &&
-      parent !== window &&
-      event.source === parent &&
-      event.origin === new URL(facts.shell).origin
-    ) {
-      if (event.data?.type === "dopamine:confirmed") notify();
-      if (event.data?.type === "dopamine:refresh") void refresh();
-    }
+      parent === window ||
+      event.source !== parent ||
+      (type !== "dopamine:confirmed" && type !== "dopamine:refresh")
+    )
+      return;
+    // Metadata may have failed during an outage; retry it so the shell's Refresh still works.
+    void metadata()
+      .then((meta) => {
+        if (event.origin !== new URL(meta.shell).origin) return;
+        if (type === "dopamine:confirmed") notify();
+        else void refresh();
+      })
+      .catch(() => {});
   });
+  // The shell clears a page's state when its frame loads; report it again.
+  addEventListener("load", reportReadState);
   addEventListener("hashchange", tellLocation);
   addEventListener("popstate", tellLocation);
   tellLocation();

@@ -14,6 +14,11 @@ function showChecked() {
     ? (readStateLabels[pageReadState.state] ?? clock(pageReadState.at))
     : (shellChecked ?? "");
 }
+// Each document in the frame reports its own state again after it loads.
+frame.addEventListener("load", () => {
+  pageReadState = undefined;
+  showChecked();
+});
 function frameAddress() {
   const base = dashboard.manifest.kind === "url" ? dashboard.manifest.url : dashboard.origin;
   const url = new URL(base);

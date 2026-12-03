@@ -88,7 +88,7 @@ describe("shell framing changes", () => {
       postMessage: (message: { type: string }, origin: string) =>
         refreshes.push(`${message.type} ${origin}`),
     };
-    const frame: Record<string, unknown> = { hidden: true, contentWindow };
+    const frame: Record<string, unknown> = { hidden: true, contentWindow, addEventListener() {} };
     Object.defineProperty(frame, "src", {
       set: (value: string) => {
         navigations.push(value);
@@ -424,7 +424,13 @@ async function shell(search = "") {
   const contentWindow = {
     postMessage: (message: unknown, origin: string) => posted.push({ message, origin }),
   };
-  nodes["#dashboard"] = { hidden: true, contentWindow };
+  nodes["#dashboard"] = {
+    hidden: true,
+    contentWindow,
+    addEventListener(name: string, callback: () => void) {
+      (listeners["#dashboard"] ??= {})[name] = callback;
+    },
+  };
   const events: Record<string, (event: unknown) => void> = {};
   const delayed: (() => void)[] = [];
   const requests: { path: string; init?: { method?: string; body?: string } }[] = [];
@@ -585,6 +591,11 @@ describe("shell snapshot state", () => {
     send({ type: "dopamine:read-state", state: "failed" }, "http://other.hub.localhost");
     send({ type: "dopamine:read-state", state: "failed" }, undefined, {});
     expect(checked.textContent).toBe("Stale snapshot");
+    // A new document in the frame starts without the old page's state.
+    view.listeners["#dashboard"]!.load!();
+    expect(checked.textContent).toMatch(/^Checked at /);
+    send({ type: "dopamine:read-state", state: "failed" });
+    expect(checked.textContent).toBe("Refresh needed");
     send({ type: "dopamine:read-state", state: "fresh", at: Date.now() });
     expect(checked.textContent).toMatch(/^Checked at /);
     view.listeners["#refresh"]!.click!();
@@ -667,6 +678,61 @@ describe("page actions", () => {
     await setImmediate();
     expect(reads).toBe(1);
     refresh(shellWindow, "http://hub.localhost");
+    await setImmediate();
+    expect(reads).toBe(2);
+  });
+  it("still takes the shell's Refresh after its first metadata read failed", async () => {
+    const view: {
+      dopamine?: { subscribe: (callback: () => void, error: () => void) => void };
+      dispatchEvent: () => void;
+    } = { dispatchEvent() {} };
+    const shellWindow = { postMessage() {} };
+    const listeners: Record<string, (event: unknown) => void> = {};
+    let down = true;
+    let reads = 0;
+    runInNewContext(await readFile(new URL("../web/dopamine.js", import.meta.url), "utf8"), {
+      window: view,
+      parent: shellWindow,
+      location: { href: "http://example--workstation.hub.localhost/", search: "", pathname: "/" },
+      URL,
+      URLSearchParams,
+      AbortSignal,
+      crypto,
+      Event,
+      history: { pushState() {}, replaceState() {} },
+      addEventListener: (name: string, callback: (event: unknown) => void) => {
+        listeners[name] = callback;
+      },
+      document: { addEventListener() {} },
+      setTimeout() {},
+      clearTimeout() {},
+      async fetch(path: string) {
+        if (path !== "/dopamine-meta.json") reads++;
+        if (down) return { ok: false, status: 502, json: async () => ({}) };
+        if (path === "/dopamine-meta.json")
+          return { ok: true, json: async () => ({ shell: "http://hub.localhost/d/x--y" }) };
+        return {
+          ok: true,
+          status: 200,
+          headers: { get: () => `"${reads}"` },
+          json: async () => ({ rev: reads, collections: {} }),
+        };
+      },
+    });
+    view.dopamine!.subscribe(
+      () => {},
+      () => {},
+    );
+    await setImmediate();
+    expect(reads).toBe(1);
+    down = false;
+    const refresh = (origin: string) =>
+      listeners.message!({ source: shellWindow, origin, data: { type: "dopamine:refresh" } });
+    refresh("http://other.localhost");
+    await setImmediate();
+    expect(reads).toBe(1);
+    refresh("http://hub.localhost");
+    await setImmediate();
     await setImmediate();
     expect(reads).toBe(2);
   });
