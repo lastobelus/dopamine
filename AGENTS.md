@@ -33,7 +33,7 @@ pnpm lastcode:merge -- <PR>
 
 ## Scope
 
-Phases 1a, 1b (actions) and 2 are built. Work on phase 1a and 1b follow-ups. Phase 3 work, and any change to LastCode itself, needs the owner's approval before you start.
+Phases 1a, 1b (actions) and 2 are built. Work on phase 1a and 1b follow-ups. Phase 3 is closed as not building. Reopening it, and any change to LastCode itself, needs the owner's approval before you start.
 
 ## Commits
 
