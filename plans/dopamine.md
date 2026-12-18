@@ -1,6 +1,6 @@
 # Dopamine
 
-**Status:** In Progress. Phase 1a is built and deployed; all its acceptance checks except the reboot have been observed (see "Phase 1a is done when"). Phase 1b (actions) is built, deployed and its acceptance checks observed (see "Phase 1b is done when"). Phase 2 (a LastCode change) is built; an installation gets it with its next LastCode build. Phase 3's design investigation and one-week check-in are done; the check-in recommends not building it, pending the owner's decision.
+**Status:** Complete ✅. Phase 1a is built and deployed; all its acceptance checks except the reboot have been observed (see "Phase 1a is done when"). Phase 1b (actions) is built, deployed and its acceptance checks observed (see "Phase 1b is done when"). Phase 2 (a LastCode change) is built; an installation gets it with its next LastCode build. Phase 3 is closed as not building, as its one-week check-in recommended (see "Decision" under Phase 3).
 
 This plan describes dopamine itself, for anyone running it with LastCode or T3 Code across more than one environment. It never names a particular installation. A specific installation keeps its own private plan: which machines, ports, service files and tunnels it uses, and which of the acceptance checks below it has observed.
 
@@ -32,7 +32,7 @@ The LastCode or T3 Code desktop app runs on one machine, the **desktop machine**
 
 ## Where each goal is met
 
-| Goal                     | Phase 1a                                                            | Phase 1b   | Phase 2 (LastCode PR)          | Phase 3 (decision)  |
+| Goal                     | Phase 1a                                                            | Phase 1b   | Phase 2 (LastCode PR)          | Phase 3 (not built) |
 | ------------------------ | ------------------------------------------------------------------- | ---------- | ------------------------------ | ------------------- |
 | 1. Beside any thread     | A "Dashboards" project Action opens the hub in that thread's panel  |            | [+] → Dashboards               | The tab follows you |
 | 2. No hunting            | Hub index                                                           |            | [+] → Dashboards               |                     |
@@ -219,9 +219,9 @@ Built in [lastCode#852](https://github.com/lastobelus/lastCode/pull/852), merged
 
 **Observed so far,** in an isolated LastCode dev instance against a live hub: [+] → Dashboards revealed a tab that had moved from the index to a dashboard; a terminal link with a different query revealed the open tab; a different path and a different profile opened new tabs. Unit tests cover the matching rules. Cmd-click and in-page links in the desktop app were not tried live.
 
-## Phase 3: a tab that follows the reader (decided after a week of phase 1)
+## Phase 3: a tab that follows the reader (closed, not building)
 
-A pinned dashboard tab stays in the panel as the reader switches threads: closed in the thread being left and opened at the same address in the thread being entered, in a fork-owned module calling existing panel-store functions. It starts as a design investigation with its own plan. Decide with a week's evidence: how often the hub is reopened per thread, and what per-thread copies cost in renderer processes.
+The proposal: a pinned dashboard tab stays in the panel as the reader switches threads, closed in the thread being left and opened at the same address in the thread being entered, in a fork-owned module calling existing panel-store functions. It started as a design investigation with its own plan, to be decided with a week's evidence: how often the hub is reopened per thread, and what per-thread copies cost in renderer processes.
 
 ### Design investigation
 
@@ -231,11 +231,13 @@ A pinned dashboard tab stays in the panel as the reader switches threads: closed
 - **Reopens can't be counted yet.** Retained tabs show dashboards open in several threads, but no existing record says how often a reader reopened one, so there is no reopen rate for the first week.
 - **The smaller option.** If a tally of reopens shows repeated friction, an explicit "Open last dashboard" action comes before a tab that follows the reader.
 
-Building any of it is a separate decision.
-
 ### One-week check-in
 
-After a week of use on a reference installation, the check-in found no pattern of readers reopening the same dashboard across threads. It recommends not building a tab that follows the reader. Revisit only if reopening becomes a felt nuisance, starting with the smaller "Open last dashboard" action. Installation-specific evidence stays in that installation's private plan.
+After a week of use on a reference installation, the check-in found no pattern of readers reopening the same dashboard across threads. It recommended not building a tab that follows the reader. Installation-specific evidence stays in that installation's private plan.
+
+### Decision
+
+The owner closed phase 3 as not building on December 18, 2026. Phase 2's tab reuse stays as it is. Revisit only if reopening becomes a felt nuisance, starting with the smaller "Open last dashboard" action.
 
 ## Later
 
